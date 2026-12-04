@@ -1355,7 +1355,8 @@ function somPasso(vel,acel,freando,slip){if(!SOM.ac)return;const ac=SOM.ac,t=ac.
   SOM.o1.frequency.setTargetAtTime(f,t,.05);SOM.o2.frequency.setTargetAtTime(f,t,.05);SOM.lp.frequency.setTargetAtTime(900+acel*2600+rpm*.25,t,.08);
   SOM.gm.gain.setTargetAtTime(((T.vista===2?.16:.22)+acel*.14)*(SOM.corte>0?.3:1),t,SOM.corte>0?.02:.1);if(SOM.sub){SOM.sub.frequency.setTargetAtTime(f/2,t,.05);SOM.gsub.gain.setTargetAtTime((.12+acel*.1)*(SOM.corte>0?.3:1),t,.05)}
   SOM.freio.gain.setTargetAtTime(freando&&vel>5?Math.min(.3,vel/90):0,t,.04);SOM.pneu.gain.setTargetAtTime(Math.min(.45,slip*.6+(freando&&vel>14?.22:0)),t,.05);
-  SOM.radio.gain.setTargetAtTime(T.radio?(T.vista===2?.35:.12):0,t,.2);radioToca()}
+  SOM.radio.gain.setTargetAtTime(T.radio?(T.vista===2?.35:.12):0,t,.2);radioToca();somReal();
+  if(SOM.real){SOM.gm.gain.setTargetAtTime(0,t,.05);SOM.gsub&&SOM.gsub.gain.setTargetAtTime(0,t,.05);const pg=Math.min(.45,slip*.6+(freando&&vel>14?.22:0));SOM.pneu.gain.setTargetAtTime(0,t,.05);motorReal(SOM.rpmV,acel,SOM.corte>0,pg,t)}}
 // troca de marcha: corte rápido e o chiado da válvula
 function troca(){const ac=SOM.ac;if(!ac)return;const t=ac.currentTime,n=ac.sampleRate*.3|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);
   const s=ac.createBufferSource();s.buffer=b;const f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=2200;const g=ac.createGain();g.gain.value=.14;s.connect(f);f.connect(g);g.connect(SOM.mst);s.start(t)}
@@ -1594,6 +1595,17 @@ function trovao(){const ac=SOM.ac;if(!ac)return;const t=ac.currentTime+.4+Math.r
 // teclas: N dia/noite, K clima
 addEventListener('keydown',e=>{if(!T.on)return;if(e.code==='KeyN'){T.hora=(T.hora+.5)%1;av(T.noite>.5?'Amanhecendo…':'Anoitecendo…')}
   if(e.code==='KeyK'){const op=['sol','nublado','chuva','neblina'];T.clima=op[(op.indexOf(T.clima)+1)%op.length];T.climaT=0;av('Clima: <b>'+{sol:'sol',nublado:'nublado',chuva:'chuva',neblina:'neblina'}[T.clima]+'</b>')}});
+// ---- sons gravados (pasta sons/, ao lado da página): motor em 6 faixas de giro (CC0) e pneu cantando (CC-BY 3.0, crédito na página)
+// se a pasta não existir, o motor sintetizado continua valendo
+function somReal(){const ac=SOM.ac;if(!ac||SOM.realPedido)return;SOM.realPedido=true;
+  const carrega=u=>fetch(u).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b));
+  Promise.all([0,1,2,3,4,5].map(i=>carrega('sons/motor'+i+'.wav')).concat([carrega('sons/pneu.wav')])).then(bs=>{
+    const mst=ac.createGain();mst.gain.value=1.1;mst.connect(SOM.mst);
+    SOM.mot=bs.slice(0,6).map(b=>{const s=ac.createBufferSource();s.buffer=b;s.loop=true;const g=ac.createGain();g.gain.value=0;s.connect(g);g.connect(mst);s.start();return {s,g}});
+    const p=ac.createBufferSource();p.buffer=bs[6];p.loop=true;const gp=ac.createGain();gp.gain.value=0;p.connect(gp);gp.connect(SOM.mst);p.start();SOM.pneuR=gp;SOM.real=true}).catch(()=>{})}
+function motorReal(rpm,acel,corte,pneuG,t){if(!SOM.real)return;const pos=Math.max(0,Math.min(4.999,(rpm-900)/6200*5)),i=Math.floor(pos),fr=pos-i,vol=(.55+acel*.45)*(corte?.35:1)*(T.vista===2?.8:1);
+  SOM.mot.forEach((m,k)=>{const g=k===i?Math.cos(fr*Math.PI/2):k===i+1?Math.sin(fr*Math.PI/2):0;m.g.gain.setTargetAtTime(g*vol,t,.06);m.s.playbackRate.setTargetAtTime(.9+(k===i?fr:fr-1)*.18,t,.06)});
+  SOM.pneuR.gain.setTargetAtTime(pneuG*1.4,t,.05)}
 
 window._terra={T,monta,desce,sobe,SOM}
 }
@@ -1633,4 +1645,4 @@ function quadro(){
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);comp.setSize(innerWidth,innerHeight)});
 window._dbg={cam,ctl,nos,abre};quadro();
 setTimeout(()=>{$('#carregando').style.opacity=0;setTimeout(()=>$('#carregando').remove(),1000)},300);
-</script></body></html>
+</script><div id="creditos" style="position:fixed;right:10px;bottom:6px;z-index:60;font:400 10px Montserrat,system-ui;color:rgba(230,220,200,.55)">Sons: motor por domasx2 (CC0) · pneu cantando por qubodup (CC-BY 3.0) · <a style="color:inherit" href="https://opengameart.org/content/car-tire-squeal-skid-loop" target="_blank">OpenGameArt</a></div></body></html>
