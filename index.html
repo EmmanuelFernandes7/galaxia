@@ -1611,7 +1611,7 @@ function somAmbiente(chov,dt){const ac=SOM.ac;if(!ac)return;const t=ac.currentTi
     const s=ac.createBufferSource();s.buffer=b;s.loop=true;s.start();const f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=1600;f.Q.value=.4;const g=ac.createGain();g.gain.value=0;s.connect(f);f.connect(g);g.connect(SOM.mst);SOM.chuva=g;
     const s2=ac.createBufferSource();s2.buffer=b;s2.loop=true;s2.start();const f2=ac.createBiquadFilter();f2.type='lowpass';f2.frequency.value=320;const g2=ac.createGain();g2.gain.value=0;s2.connect(f2);f2.connect(g2);g2.connect(SOM.mst);SOM.vento=g2;SOM.ventoF=f2}
   SOM.chuva.gain.setTargetAtTime(chov?(T.vista===2?.09:.16):0,t,.8);const vel=Math.abs(T.v||0);
-  SOM.vento.gain.setTargetAtTime(Math.min(.32,vel/55*.32),t,.3);SOM.ventoF.frequency.setTargetAtTime(220+vel*14,t,.3)}
+  SOM.vento.gain.setTargetAtTime(0,t,.1);SOM.ventoF.frequency.setTargetAtTime(220+vel*14,t,.3)}
 function trovao(){const ac=SOM.ac;if(!ac)return;const t=ac.currentTime+.4+Math.random()*1.2,n=ac.sampleRate*3|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);let br=0;
   for(let i=0;i<n;i++){br=(br+.04*(Math.random()*2-1))/1.04;d[i]=br*6*Math.pow(1-i/n,1.5)*(1+.6*Math.sin(i/ac.sampleRate*9))}
   const s=ac.createBufferSource();s.buffer=b;const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=380;const g=ac.createGain();g.gain.value=.9;s.connect(f);f.connect(g);g.connect(SOM.mst);s.start(t)}
@@ -1669,4 +1669,4 @@ function quadro(){
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);comp.setSize(innerWidth,innerHeight)});
 window._dbg={cam,ctl,nos,abre};quadro();
 setTimeout(()=>{$('#carregando').style.opacity=0;setTimeout(()=>$('#carregando').remove(),1000)},300);
-</script><div style="position:fixed;right:8px;bottom:4px;z-index:60;font:400 10px Montserrat,system-ui;color:rgba(230,220,200,.45);pointer-events:none">versão 04/12 16:56</div><div style="position:fixed;left:8px;bottom:4px;z-index:60;font:400 10px Montserrat,system-ui;color:rgba(230,220,200,.45)">Texturas dos planetas: <a style="color:inherit" href="https://www.solarsystemscope.com/textures/" target="_blank">Solar System Scope</a> (CC BY 4.0)</div></body></html>
+</script><div style="position:fixed;right:8px;bottom:4px;z-index:60;font:400 10px Montserrat,system-ui;color:rgba(230,220,200,.45);pointer-events:none">versão 04/12 16:58</div><div style="position:fixed;left:8px;bottom:4px;z-index:60;font:400 10px Montserrat,system-ui;color:rgba(230,220,200,.45)">Texturas dos planetas: <a style="color:inherit" href="https://www.solarsystemscope.com/textures/" target="_blank">Solar System Scope</a> (CC BY 4.0)</div></body></html>
