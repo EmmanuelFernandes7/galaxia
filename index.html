@@ -672,7 +672,7 @@ function rastroPasso(dt,f){tmp.set(0,0,.85);naveIn.localToWorld(tmp);const n=Mat
 let fov=50;function ajustaFov(dt,a){fov+=(a-fov)*Math.min(1,dt*3);cam.fov=fov;cam.updateProjectionMatrix()}
 function camPerseguir(dt,suave=1){frente.set(0,0,-1).applyQuaternion(nave.quaternion);cima.set(0,1,0).applyQuaternion(nave.quaternion);const sp=PIL.vel.length();
   const des=tmp.set(0,.27,1.05).applyQuaternion(nave.quaternion).add(nave.position);
-  cam.position.lerp(des,1-Math.exp(-dt*14*suave));{const k=Math.min(1,sp/TURBO);cam.position.x+=(Math.random()-.5)*k*k*.012;cam.position.y+=(Math.random()-.5)*k*k*.012;velLinhas(dt,sp)}cam.up.lerp(cima,1-Math.exp(-dt*3)).normalize();
+  if(suave<1)cam.position.lerp(des,1-Math.exp(-dt*14*suave));else cam.position.copy(des);{const k=Math.min(1,sp/TURBO);cam.position.x+=(Math.random()-.5)*k*k*.012;cam.position.y+=(Math.random()-.5)*k*k*.012;velLinhas(dt,sp)}cam.up.lerp(cima,1-Math.exp(-dt*3)).normalize();
   cam.lookAt(tmp2.copy(nave.position).addScaledVector(frente,3));ajustaFov(dt,50+Math.min(1,sp/TURBO)*26)}
 // linhas de velocidade: riscos que passam rente à câmera, mais longos e mais claros quanto mais rápido
 const VL_N=260,VL_p=new Float32Array(VL_N*6),VL_g=new THREE.BufferGeometry();VL_g.setAttribute('position',new THREE.BufferAttribute(VL_p,3));
@@ -1003,6 +1003,26 @@ function miraPasso(dt){tMira-=dt;if(tMira<=0){tMira=.15;alvoMira=null;let md=1e9
 const pilAnt=pilotoPasso;pilotoPasso=function(dt){pilAnt(dt);arsenalPasso(dt);miraPasso(dt)};
 }
 
+// ---------- planetas com fotos reais (texturas/ em 2K, Solar System Scope, CC BY 4.0) e Via Láctea em 8K no fundo
+// Só no jogo: o mapa oficial não muda. Luz vem da estrela central (origem). Se a pasta texturas/ não existir, fica a pintura antiga.
+{const TLf=new THREE.TextureLoader();
+ const txf=(n,ok)=>TLf.load('texturas/'+n,t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=ren.capabilities.getMaxAnisotropy();ok&&ok(t)},undefined,()=>{});
+ const FOTOS=['2k_jupiter.jpg','2k_saturn.jpg','2k_earth_daymap.jpg','2k_neptune.jpg','2k_uranus.jpg','2k_venus_atmosphere.jpg','2k_mars.jpg','2k_mercury.jpg','2k_ceres_fictional.jpg','2k_eris_fictional.jpg','2k_haumea_fictional.jpg','2k_makemake_fictional.jpg','2k_moon.jpg'];
+ const vs=`varying vec3 vN;varying vec3 vW;varying vec2 vU;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`;
+ const fs=`uniform sampler2D mapa;uniform vec3 tint;uniform float misturaCor;varying vec3 vN;varying vec3 vW;varying vec2 vU;
+  void main(){vec3 L=normalize(-vW);vec3 V=normalize(cameraPosition-vW);vec3 N=normalize(vN);float d=max(dot(N,L),0.);
+   vec3 c=texture2D(mapa,vU).rgb;c=mix(c,c*tint*1.6,misturaCor);
+   float rim=pow(1.-max(dot(N,V),0.),3.);vec3 col=c*(d*1.25+.045)+tint*rim*.55*(.25+d);
+   gl_FragColor=vec4(col,1.);
+   #include <tonemapping_fragment>
+   #include <colorspace_fragment>
+  }`;
+ const troca=()=>{if(typeof nos==='undefined')return;nos.forEach((n,i)=>{if(!n.pl||n.plFoto)return;n.plFoto=1;const cor=new THREE.Color(n.cor||'#ffffff');
+   txf(FOTOS[i%FOTOS.length],t=>{const m=new THREE.ShaderMaterial({uniforms:{...n.pl.material.uniforms,mapa:{value:t},tint:{value:cor},misturaCor:{value:.18}},vertexShader:vs,fragmentShader:fs});n.pl.material=m})})};
+ troca();
+ // fundo: Via Láctea em 8K (se carregar)
+ txf('8k_stars_milky_way.jpg',t=>{t.mapping=THREE.EquirectangularReflectionMapping;cena.background=t;cena.backgroundIntensity=.55})}
+
 // ---------- cidadezinha de cada planeta: a nave pousa, o carro sai e explora
 {
 const T={on:false,cena:new THREE.Scene(),cam:new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.5,3000),pr:[],v:0,ang:0,x:0,z:0,ester:0,drift:0,camP:new THREE.Vector3(),alvo:null,rel:new THREE.Clock()};window.T=T;
@@ -1135,7 +1155,7 @@ const gTronco=new THREE.CylinderGeometry(.18,.26,3.2,7);gTronco.translate(0,1.6,
 const gAC=new THREE.BoxGeometry(2.2,1.2,1.6),gCaixa=new THREE.CylinderGeometry(1.5,1.5,2.4,12);
 // ---- monta a cidade de um planeta
 const BLC=46,RUA=14,CALC=4,PASSO=BLC+RUA;
-function monta(d){RAIZ.clear();T.pr=[];T.caixas=[];
+function monta(d){RAIZ.clear();T.pr=[];T.caixas=[];T.hMax=0;
   const cor=new THREE.Color(d.cor||'#ffd98a');refazCeu(d.cor||'#ffd98a');
   const ar=d.no==='nucleo'?null:D.areas.find(a=>a.nome===d.nome);
   let itens=d.no==='nucleo'?D.areas.map(a=>({nome:a.nome,n:a.itens.length,desc:a.frase||'',area:a})):(ar?ar.itens.slice():[]);
@@ -1189,7 +1209,7 @@ function monta(d){RAIZ.clear();T.pr=[];T.caixas=[];
     const pl=placa(it.nome,'#'+cor.getHexString());pl.position.set(cx,h+(and>12?17:8),cz);RAIZ.add(pl);
     // porta (o ponto de entrar) no meio da fachada que dá para a rua de baixo
     const porta=new THREE.Mesh(new THREE.BoxGeometry(2.6,2.6,.2),new THREE.MeshStandardMaterial({color:cor,emissive:cor,emissiveIntensity:.6}));porta.position.set(cx,1.45,cz+w/2-.4);RAIZ.add(porta);
-    T.pr.push({x:cx,z:cz,w,it});T.caixas.push({x0:cx-w/2-1.2,x1:cx+w/2+1.2,z0:cz-w/2-1.2,z1:cz+w/2+1.2})}
+    T.pr.push({x:cx,z:cz,w,it});T.hMax=Math.max(T.hMax,h+(and>12?21:10));T.caixas.push({x0:cx-w/2-1.2,x1:cx+w/2+1.2,z0:cz-w/2-1.2,z1:cz+w/2+1.2})}
   inst(gPoste,mMetal,postes);inst(gBraco,mMetal,postes);inst(gLamp,mLuz,postes,false);
   inst(gTronco,mTronco,arv);inst(gCopa,mFolha,arv.map(a=>[a[0],a[1]+4.4*a[5],a[2],a[3],a[4]*1.1,a[5],a[6]*1.1]));
   inst(new THREE.BoxGeometry(1,.45,1),new THREE.MeshStandardMaterial({color:0xd8d2c6,roughness:.7}),bandas);
@@ -1284,7 +1304,7 @@ function somComporta(){if(!SOM.ac)return;const ac=SOM.ac,t=ac.currentTime,o=ac.c
   const n=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*.5,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);n.buffer=b;const gn=ac.createGain();gn.gain.value=.5;n.connect(gn);gn.connect(SOM.mst);n.start(t)}
 const eio=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2,cinV=new THREE.Vector3();
 function cinema(dt){T.ta+=dt;const nv=T.nv,R=T.rp;
-  if(T.modo==='chega'){const k=Math.min(1,T.ta/7.5),e=eio(k);nv.position.lerpVectors(T.nvIni,T.nvFim,e);nv.position.y=T.nvFim.y+(T.nvIni.y-T.nvFim.y)*Math.pow(1-k,2.2);
+  if(T.modo==='chega'){const k=Math.min(1,T.ta/7.5),e=eio(k);nv.position.lerpVectors(T.nvIni,T.nvFim,e);nv.position.y=T.nvFim.y+(T.nvIni.y-T.nvFim.y)*Math.pow(1-k,2.2);{const bx=T.grade?T.grade.L/2+70:300,sobre=nv.position.x>-bx&&nv.position.x<bx+150;if(sobre)nv.position.y=Math.max(nv.position.y,T.hMax+60)}
     nv.rotation.z=(1-e)*.18;nv.rotation.x=(1-e)*-.12;T.pernas.forEach(p=>p.scale.y=Math.max(.01,Math.min(1,(k-.75)*4)));
     SOM.gm&&SOM.gm.gain.setTargetAtTime(.25*(1-k*.7),SOM.ac.currentTime,.2);SOM.o1&&SOM.o1.frequency.setTargetAtTime(55,SOM.ac.currentTime,.2);SOM.o2&&SOM.o2.frequency.setTargetAtTime(55,SOM.ac.currentTime,.2);
     cinV.set(T.HX+170,22,170);T.cam.position.lerp(cinV,k<.02?1:1-Math.exp(-dt*1.5));T.cam.lookAt(nv.position.x,nv.position.y-4,nv.position.z);
@@ -1598,6 +1618,18 @@ function trovao(){const ac=SOM.ac;if(!ac)return;const t=ac.currentTime+.4+Math.r
 // teclas: N dia/noite, K clima
 addEventListener('keydown',e=>{if(!T.on)return;if(e.code==='KeyN'){T.hora=(T.hora+.5)%1;av(T.noite>.5?'Amanhecendo…':'Anoitecendo…')}
   if(e.code==='KeyK'){const op=['sol','nublado','chuva','neblina'];T.clima=op[(op.indexOf(T.clima)+1)%op.length];T.climaT=0;av('Clima: <b>'+{sol:'sol',nublado:'nublado',chuva:'chuva',neblina:'neblina'}[T.clima]+'</b>')}});
+// ---- painel na tela: dia, noite e clima com um clique (também pelas teclas N e K)
+{const st=document.createElement('style');st.textContent=`#tClima{position:fixed;right:16px;top:14px;z-index:42;display:none;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:460px}
+body.terra #tClima{display:flex}#tClima button{padding:8px 13px;border-radius:999px;border:1px solid rgba(212,168,60,.55);background:rgba(10,10,14,.72);color:#f3e6c4;font:600 12px Montserrat,system-ui;cursor:pointer}
+#tClima button.on{background:#d4a83c;color:#1a1408;border-color:#d4a83c}`;document.head.appendChild(st);
+ const p=document.createElement('div');p.id='tClima';document.body.appendChild(p);
+ const B=[['dia','☀️ Dia'],['noite','🌙 Noite'],['sol','Sol'],['nublado','Nublado'],['chuva','🌧️ Chuva'],['neblina','🌫️ Neblina']];
+ p.innerHTML=B.map(([k,t])=>`<button data-k="${k}">${t}</button>`).join('');
+ const marca=()=>p.querySelectorAll('button').forEach(b=>{const k=b.dataset.k;b.classList.toggle('on',k==='dia'?T.noite<.5:k==='noite'?T.noite>=.5:T.clima===k)});
+ p.addEventListener('pointerdown',e=>e.stopPropagation());
+ p.addEventListener('click',e=>{e.stopPropagation();const k=e.target.dataset?.k;if(!k)return;
+   if(k==='dia'){T.hora=.25;T.noite=Math.min(T.noite,.6)}else if(k==='noite'){T.hora=.75;T.noite=Math.max(T.noite,.4)}else{T.clima=k;T.climaT=0}setTimeout(marca,60);e.target.blur()});
+ setInterval(()=>{if(T.on)marca()},700)}
 
 window._terra={T,monta,desce,sobe,SOM}
 }
@@ -1637,4 +1669,4 @@ function quadro(){
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);comp.setSize(innerWidth,innerHeight)});
 window._dbg={cam,ctl,nos,abre};quadro();
 setTimeout(()=>{$('#carregando').style.opacity=0;setTimeout(()=>$('#carregando').remove(),1000)},300);
-</script></body></html>
+</script><div style="position:fixed;right:8px;bottom:4px;z-index:60;font:400 10px Montserrat,system-ui;color:rgba(230,220,200,.45);pointer-events:none">versão 04/12 16:56</div><div style="position:fixed;left:8px;bottom:4px;z-index:60;font:400 10px Montserrat,system-ui;color:rgba(230,220,200,.45)">Texturas dos planetas: <a style="color:inherit" href="https://www.solarsystemscope.com/textures/" target="_blank">Solar System Scope</a> (CC BY 4.0)</div></body></html>
