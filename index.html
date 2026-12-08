@@ -1099,6 +1099,121 @@ carro.traverse(o=>{if(o.isMesh)o.castShadow=true});carro.scale.setScalar(1);carr
  bx(1.75,.03,.3,mPreto,0,.24,2.45);bx(1.4,.08,.25,mPreto,0,.26,-2.35,-.3);for(let i=-2;i<=2;i++)bx(.012,.08,.22,mPreto,i*.25,.28,-2.32,-.3);   // splitter e difusor
  [-.3,.25].forEach(x=>{const w=bx(.5,.012,.02,mPreto,x,.97,.7,0,0);w.rotation.z=x<0?.08:-.08});                   // limpadores
  const an=new THREE.Mesh(new THREE.CylinderGeometry(.004,.006,.5,6),mPreto);an.position.set(-.55,1.3,-1.2);an.rotation.x=-.25;cIn.add(an)}
+// ---- realismo 2: vidro deixa ver o interior, pneu com banda e flanco, aro de 5 raios duplos em relevo, disco e pinça de freio,
+// faróis de projetor com lente e luz diurna, lanterna em barra, placas, retrovisor de verdade, frisos dos vidros, tampa de combustível e interior
+{mVidro.transparent=true;mVidro.opacity=.78;mVidro.color.setHex(0x182028);
+ const T2=(n,f)=>{const c=document.createElement('canvas');c.width=c.height=n;f(c.getContext('2d'),n);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t};
+ const banda=T2(256,(x,n)=>{x.fillStyle='#1a1a1a';x.fillRect(0,0,n,n);x.fillStyle='#0b0b0b';for(let i=0;i<n;i+=16){x.beginPath();x.moveTo(0,i);x.lineTo(n*.45,i+8);x.lineTo(n*.45,i+12);x.lineTo(0,i+4);x.fill();x.beginPath();x.moveTo(n,i+8);x.lineTo(n*.55,i);x.lineTo(n*.55,i+4);x.lineTo(n,i+12);x.fill()}x.fillRect(n*.47,0,n*.06,n)});banda.repeat.set(1,6);
+ mPneu.map=banda;mPneu.bumpMap=banda;mPneu.bumpScale=3;mPneu.needsUpdate=true;
+ const mFlanco=new THREE.MeshStandardMaterial({color:0x1b1b1c,roughness:.8});
+ const gFl=new THREE.LatheGeometry([[.23,-.15],[.3,-.155],[.345,-.13],[.355,-.08]].map(a=>new THREE.Vector2(a[0],a[1])),40);gFl.rotateZ(Math.PI/2);
+ const mDisco=new THREE.MeshStandardMaterial({color:0x8d8f92,metalness:.9,roughness:.45}),mPin=new THREE.MeshStandardMaterial({color:0xc4161c,roughness:.35,metalness:.3});
+ const mAro2=new THREE.MeshStandardMaterial({color:0xb8bcc2,metalness:1,roughness:.18,envMap:AMBc}),mAroE=new THREE.MeshStandardMaterial({color:0x2b2d31,metalness:.8,roughness:.35});
+ RODAS.forEach(R=>{const g=R.g,s=g.position.x>0?1:-1,pneu=g.children[0],aro=g.children[1];
+   aro.clear();pneu.geometry=new THREE.CylinderGeometry(.35,.35,.28,40,1,true);
+   for(const lado of [-1,1]){const f=new THREE.Mesh(gFl,mFlanco);f.scale.x=lado;pneu.parent===g&&g.add(f);f.userData.gira=1}
+   const fundo=new THREE.Mesh(new THREE.CylinderGeometry(.235,.235,.2,32),mAroE);fundo.rotation.z=Math.PI/2;aro.add(fundo);
+   const borda=new THREE.Mesh(new THREE.TorusGeometry(.232,.018,10,40),mAro2);borda.rotation.y=Math.PI/2;borda.position.x=s*.125;aro.add(borda);
+   for(let k=0;k<5;k++)for(const d of [-.13,.13]){const r=new THREE.Mesh(new THREE.BoxGeometry(.035,.2,.028),mAro2);r.geometry.translate(0,.11,0);const pv=new THREE.Group();pv.rotation.x=k/5*Math.PI*2+d;pv.position.x=s*.12;r.rotation.x=0;r.position.x=0;pv.add(r);r.rotation.y=s*.12;aro.add(pv)}
+   const cubo=new THREE.Mesh(new THREE.CylinderGeometry(.06,.07,.04,20),mAro2);cubo.rotation.z=Math.PI/2;cubo.position.x=s*.13;aro.add(cubo);
+   for(let k=0;k<5;k++){const t=k/5*Math.PI*2,pa=new THREE.Mesh(new THREE.CylinderGeometry(.011,.011,.03,6),mCromo);pa.rotation.z=Math.PI/2;pa.position.set(s*.14,Math.cos(t)*.085,Math.sin(t)*.085);aro.add(pa)}
+   const disco=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.025,32),mDisco);disco.rotation.z=Math.PI/2;disco.position.x=-s*.0;aro.add(disco);
+   // a pinça não gira: fica presa na roda (grupo g); a peça vermelha antiga sai
+   g.children.filter(o=>o.isMesh&&o.geometry.type==='BoxGeometry').forEach(o=>g.remove(o));
+   const pc=new THREE.Mesh(new THREE.BoxGeometry(.07,.16,.1),mPin);pc.position.set(s*.03,.13,R.frente?-.12:.12);g.add(pc)});
+ // as faixas da lateral giram junto com o pneu
+
+ const bx=(w,h,d,m,x,y,z,rx=0,ry=0,rz=0)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);b.rotation.set(rx,ry,rz);b.castShadow=true;cIn.add(b);return b};
+ // faróis de projetor: carcaça escura, lente bolha e luz diurna em L
+ const mLente=new THREE.MeshPhysicalMaterial({color:0xffffff,transmission:.9,roughness:0,thickness:.1,transparent:true,opacity:.6}),mDRL=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xe8f3ff,emissiveIntensity:2.2});
+ [-1,1].forEach(l=>{bx(.42,.15,.08,mPreto,l*.66,.68,2.52);const le=new THREE.Mesh(new THREE.SphereGeometry(.065,20,14,0,Math.PI*2,0,Math.PI/2),mLente);le.rotation.x=Math.PI/2;le.position.set(l*.6,.68,2.57);cIn.add(le);
+   const pr=new THREE.Mesh(new THREE.SphereGeometry(.055,16,12,0,Math.PI*2,0,Math.PI/2),mFarol);pr.rotation.x=Math.PI/2;pr.position.set(l*.76,.68,2.56);cIn.add(pr);
+   bx(.3,.022,.02,mDRL,l*.68,.62,2.57);bx(.022,.1,.02,mDRL,l*.84,.66,2.57);
+   // lanterna em barra com refletor interno
+   bx(.62,.09,.03,mLanterna,l*.5,.8,-2.585);bx(.6,.02,.035,new THREE.MeshStandardMaterial({color:0xff6a50,emissive:0xff2a18,emissiveIntensity:2}),l*.5,.8,-2.6);
+   // retrovisor: base, concha arredondada e espelho
+   const ca=new THREE.Mesh(new THREE.SphereGeometry(.12,16,12),mPint);ca.scale.set(.7,.55,.45);ca.position.set(l*1.3,1.12,.6);cIn.add(ca);
+   const es=new THREE.Mesh(new THREE.CircleGeometry(.08,20),new THREE.MeshStandardMaterial({color:0xcfd8e0,metalness:1,roughness:.05,envMap:AMBc}));es.scale.y=.75;es.position.set(l*1.3,1.12,.57);es.rotation.y=Math.PI;cIn.add(es);
+   // friso cromado em volta dos vidros laterais
+   bx(.012,.012,2.5,mCromo,l*.81,.99,-.62,0,0,0)});
+ // placas: fundo branco com faixa azul e letras
+ const pl=T2(256,(x,n)=>{x.fillStyle='#f4f4f2';x.fillRect(0,0,n,n);x.fillStyle='#1c3f94';x.fillRect(0,0,n,n*.24);x.fillStyle='#fff';x.font='bold 34px sans-serif';x.fillText('GALÁXIA',60,44);x.fillStyle='#111';x.font='bold 92px monospace';x.fillText('EMF1A27',6,170)});pl.wrapS=pl.wrapT=THREE.ClampToEdgeWrapping;
+ const mPl=new THREE.MeshStandardMaterial({map:pl,roughness:.5,metalness:.2});
+ for(const [z,ry] of [[2.6,0],[-2.6,Math.PI]]){const p=new THREE.Mesh(new THREE.PlaneGeometry(.52,.17),mPl);p.position.set(0,z>0?.44:.55,z+(z>0?.01:-.01));p.rotation.y=ry;cIn.add(p)}
+ // tampa de combustível e logotipo genérico
+ const tc=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,.01,24),mPint);tc.rotation.z=Math.PI/2;tc.position.set(.935,.85,-1.5);cIn.add(tc);
+ // interior visto pelo vidro: bancos, encosto de cabeça, volante e painel
+ const mBanco=new THREE.MeshStandardMaterial({color:0x2a1d16,roughness:.7}),mPainel=new THREE.MeshStandardMaterial({color:0x151617,roughness:.6});
+ for(const x of [-.36,.36]){bx(.48,.14,.5,mBanco,x,.62,-.35);bx(.46,.55,.14,mBanco,x,.92,-.62,-.18);bx(.26,.16,.1,mBanco,x,1.25,-.7,-.18)}
+ bx(1.5,.2,.35,mPainel,0,.86,.55);const vo=new THREE.Mesh(new THREE.TorusGeometry(.15,.022,10,28),mPainel);vo.position.set(-.36,.97,.32);vo.rotation.x=-.5;cIn.add(vo);
+ bx(.2,.06,.02,new THREE.MeshStandardMaterial({color:0x111,emissive:0x5ac8ff,emissiveIntensity:.8}),0,.97,.5,-.4);
+ bx(.22,.3,.9,mPainel,0,.62,.05)}
+// ---- carroceria muscle car (original, sem marca): capô longo e reto com domo central, frente vertical com grade larga
+// e faróis finos embutidos, ombro marcado e reto, para-lama traseiro largo, teto baixo, traseira cortada com lanternas retangulares duplas
+{const ZW=[1.45,-1.42],RA=.47;
+ const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+ const topo=z=>{if(z>2.2)return .95-.13*sm(2.2,2.62,z);if(z>-1.95)return .95+.03*sm(2.2,.8,z);return .98+.035*sm(-2.15,-2.55,z)};
+ const larg=z=>.96-.05*Math.pow(Math.abs(z)/2.6,4);
+ const fecha=z=>{const e=Math.abs(z)/2.62;return Math.pow(Math.max(0,1-Math.pow(e,26)),.2)};
+ function casca(N,M,z0,z1,secao){const pos=[],idx=[];for(let i=0;i<=N;i++){const z=z0+(z1-z0)*i/N;for(let j=0;j<=M;j++){const t=j/M*Math.PI*2;const v=secao(z,t);pos.push(v[0],v[1],z)}}
+   for(let i=0;i<N;i++)for(let j=0;j<M;j++){const a=i*(M+1)+j,b=a+M+1;idx.push(a,a+1,b,b,a+1,b+1)}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g}
+ const se=(c,n)=>Math.sign(c)*Math.pow(Math.abs(c),2/n);
+ const gCorpo=casca(110,72,-2.62,2.62,(z,t)=>{const f=fecha(z),yb=.3,yt=topo(z),H=(yt-yb)/2,W=larg(z);
+   let x=se(Math.cos(t),9)*W*(.55+.45*f),y=yb+H+se(Math.sin(t),7)*H*(.35+.65*f);
+   x*=1+.03*Math.exp(-Math.pow((y-.8)/.045,2));            // vinco do ombro
+   x*=1-.12*Math.max(0,(y-.83)/.17);                        // lateral fecha em cima
+   const bt=Math.exp(-Math.pow((z-ZW[1])/.75,2)),bf=Math.exp(-Math.pow((z-ZW[0])/.6,2));
+   if(y<.8)x*=1+.07*bt+.035*bf;                               // para-lama traseiro largo
+   if(y<.42)x*=.95;                                          // soleira recuada
+   for(const zw of ZW){const d=z-zw;if(Math.abs(d)<RA&&Math.sin(t)<.1){const ya=.35+Math.sqrt(RA*RA-d*d);if(y<ya)y=ya}}
+   return [x,y]});
+ corpo.geometry.dispose();corpo.geometry=gCorpo;
+ // cabine baixa (teto rebaixado), para-brisa inclinado, coluna traseira larga
+ const tetoZ=z=>{if(z>.85)return .97;if(z>.15)return .97+.32*sm(.85,.15,z);if(z>-.95)return 1.29;return 1.29-.32*sm(-.95,-1.95,z)};
+ const gCab=casca(60,40,-1.95,.86,(z,t)=>{const yb=.94,yt=tetoZ(z),H=Math.max(.001,yt-yb),s=Math.sin(t),c=Math.cos(t);
+   return [se(c,3.6)*(.8-.2*Math.max(0,s)),yb+Math.max(0,se(s,2.8))*H]});
+ vid.geometry.dispose();vid.geometry=gCab;mVidro.opacity=.93;mVidro.color&&mVidro.color.setHex(0x1a2026);
+ const gTeto=casca(50,40,-1.55,.18,(z,t)=>{const s=Math.sin(t),c=Math.cos(t),yt=tetoZ(z)+.012;return [se(c,3.6)*.62*(1-.1*Math.max(0,s)),yt-.05+Math.max(0,se(s,2.8))*.06]});
+ const teto2=new THREE.Mesh(gTeto,mPint);teto2.castShadow=true;cIn.add(teto2);
+ // coluna traseira larga pintada (cobre o vidro lateral de trás)
+ const gCol=casca(30,40,-1.9,-1.05,(z,t)=>{const s=Math.sin(t),c=Math.cos(t),yt=tetoZ(z)+.006,H=Math.max(.001,yt-.95);return [se(c,3.6)*(.815-.2*Math.max(0,s)),.95+Math.max(0,se(s,2.8))*H*(s>.85?0:1)]});
+ const col=new THREE.Mesh(gCol,mPint);col.castShadow=true;cIn.add(col);
+ // esconde as peças antigas de frente, traseira, retrovisores, caixas e arcos
+ cIn.children.slice().forEach(o=>{if(!o.isMesh||o===corpo||o===vid||o===teto2||o===col)return;const g=o.geometry,p=g.parameters||{},q=o.position;
+   if(o.material&&o.material.map&&g.type==='PlaneGeometry')return;   // placas ficam
+   if(g.type==='BoxGeometry'&&[mPint,mPreto,mFosco].includes(o.material)&&(p.width>.15||p.depth>.5))o.visible=false;
+   if(g.type==='TorusGeometry'&&o.material===mFosco)o.visible=false;
+   if(q.z>2.3||q.z<-2.3||(Math.abs(q.x)>1.05&&q.y>.95))o.visible=false});
+ const B=(w,h,d,m,x,y,z,rx=0,ry=0)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);b.rotation.set(rx,ry,0);b.castShadow=true;cIn.add(b);return b};
+ const mGr=new THREE.MeshStandardMaterial({color:0x0b0b0c,roughness:.55,metalness:.35}),mFdl=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xeaf4ff,emissiveIntensity:2.4});
+ // domo central do capô com duas entradas de ar
+ const gDomo=casca(36,28,.95,2.2,(z,t)=>{const s=Math.sin(t),c=Math.cos(t),k=Math.pow(Math.max(0,Math.sin(Math.PI*(z-.95)/1.25)),.35);return [se(c,5)*.3*(.4+.6*k),.93+Math.max(0,se(s,3))*.07*k]});
+ window._domo=gDomo;const domo=new THREE.Mesh(gDomo,mPint);domo.castShadow=true;cIn.add(domo);
+ [-1,1].forEach(l=>B(.08,.025,.3,mGr,l*.13,1.0,1.95,-.08));
+ // frente: grade larga com barra na cor do carro, faróis finos nas pontas, grade de baixo, faróis de neblina e lâmina
+ B(1.66,.2,.06,mGr,0,.69,2.59);B(1.1,.035,.03,mPint,0,.7,2.625);
+ [-1,1].forEach(l=>{B(.3,.075,.03,mFarol,l*.64,.72,2.615);B(.3,.012,.032,mFdl,l*.64,.665,2.62);B(.04,.16,.035,mPint,l*.45,.69,2.62);
+   B(.07,.14,.03,mFdl,l*.72,.46,2.6)});
+ B(1.25,.17,.05,mGr,0,.46,2.58);B(1.8,.03,.22,mGr,0,.31,2.52);
+ // traseira cortada: painel preto com lanternas retangulares duplas, difusor e escapamento duplo
+ B(1.62,.17,.04,mGr,0,.8,-2.61);
+ const mLz=new THREE.MeshStandardMaterial({color:0x660000,emissive:0xff1a10,emissiveIntensity:1.8});
+ [-1,1].forEach(l=>{B(.26,.11,.03,mLz,l*.5,.8,-2.635);B(.26,.11,.03,mLz,l*.79,.8,-2.62);B(.08,.03,.031,mFdl,l*.36,.8,-2.637);
+   const e=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,.12,20,1,true),mCromo);e.rotation.x=Math.PI/2;e.position.set(l*.48,.36,-2.62);cIn.add(e);
+   // entrada de ar na lateral antes da roda de trás e retrovisor na cor do carro
+   B(.03,.1,.32,mGr,l*.985,.62,-.72);B(.1,.03,.05,mGr,l*.86,1.0,.64);const cs=new THREE.Mesh(new THREE.SphereGeometry(.1,20,14),mPint);cs.scale.set(.9,.5,.55);cs.position.set(l*.97,1.03,.62);cs.castShadow=true;cIn.add(cs);
+   const es=new THREE.Mesh(new THREE.CircleGeometry(.075,20),mCromo);es.scale.y=.55;es.position.set(l*.97,1.03,.675);cIn.add(es);
+   // saia lateral preta e friso cromado da janela
+   B(.03,.06,2.2,mGr,l*.9,.36,0);B(.01,.012,1.6,mCromo,l*.8,.965,-.45)});
+ B(1.4,.12,.05,mGr,0,.4,-2.58);
+ cIn.children.forEach(o=>{if(o.material&&o.material.map&&o.geometry.type==='PlaneGeometry'){const q=o.position;if(q.z>0){q.y=.46;q.z=2.612}else{q.y=.6;q.z=-2.64}}});
+ // pintura metálica com verniz
+ mPint.color.setHex(0x8a5204);mPint.metalness=.7;mPint.roughness=.26;mPint.clearcoat=1;mPint.clearcoatRoughness=.03;mPint.envMap=null;mPint.envMapIntensity=1.3;mPint.needsUpdate=true;
+ // aleta curta (ducktail) na tampa traseira
+ const ae=new THREE.Mesh(new THREE.CapsuleGeometry(.025,1.4,4,12),mPint);ae.rotation.z=Math.PI/2;ae.position.set(0,1.02,-2.5);cIn.add(ae);
+ // forro escuro das caixas de roda
+ for(const zw of ZW)for(const l of [-1,1]){const fo=new THREE.Mesh(new THREE.CylinderGeometry(RA-.01,RA-.01,.5,32,1,true,Math.PI/2,Math.PI),new THREE.MeshStandardMaterial({color:0x0a0a0b,roughness:.9,side:THREE.DoubleSide}));fo.rotation.z=Math.PI/2;fo.position.set(l*.7,.35,zw);cIn.add(fo)}}
 
 carro.traverse(o=>{if(o.isMesh&&o.material&&'envMap' in o.material)o.material.envMap=null});   // usa o ambiente da cena (céu)
 const RAIZ=new THREE.Group();cena.add(RAIZ);
@@ -1899,7 +2014,7 @@ const CI=new THREE.Group();CI.visible=false;cIn.add(CI);
   const cx=(w,h,d,mat,x,y,z,rx=0,ry=0,rz=0,pai=CI)=>add(new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat),x,y,z,rx,ry,rz,pai);
   const cil=(r,h,mat,x,y,z,rx=0,ry=0,rz=0,seg=20)=>add(new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,seg),mat),x,y,z,rx,ry,rz);
   // carroceria vista de dentro
-  cx(1.7,.06,1.75,mPinte,0,.88,1.5,.06);[-.23,.23].forEach(x=>cx(.2,.004,1.7,new THREE.MeshStandardMaterial({color:0x111111,roughness:.4}),x,.914,1.5,.06));
+  cx(1.78,.05,1.75,mPinte,0,.9,1.5);if(window._domo)CI.add(new THREE.Mesh(window._domo,mPinte));[-1,1].forEach(l=>cx(.08,.025,.3,mPlas,l*.13,1.0,1.95,-.08));
   [-1,1].forEach(l=>cx(.08,.5,2.6,mPinte,l*.84,.72,.4));cx(1.7,.35,.1,mPinte,0,.78,-1.15);
   // painel: tampo, face voltada ao motorista com friso de carbono, e saias até o piso
   cx(1.46,.05,.34,mCouro,0,.95,.46);cx(1.46,.03,.05,mCost,0,.935,.3);
@@ -1974,7 +2089,7 @@ window.terraPasso=function(){const dt=Math.min(.05,T.rel.getDelta());if(T.modo&&
   T.x=Math.max(T.bounds.x0,Math.min(T.bounds.x1,T.x));T.z=Math.max(T.bounds.z0,Math.min(T.bounds.z1,T.z));
   carro.position.set(T.x,0,T.z);carro.rotation.y=T.ang+T.drift;cIn.rotation.z=-T.ester*Math.min(1,vel/40)*.06;
   RODAS.forEach(r=>{r.g.children[0].rotation.x+=T.v*dt/.4;r.g.children[1].rotation.x=r.g.children[0].rotation.x;if(r.frente)r.g.rotation.y=T.ester*.7});
-  const vi=T.vista||0,dist=[9,16][vi]||9,alt=[3.6,7.5][vi]||3.6;if(CI.visible!==(vi===2)){CI.visible=vi===2;corpo.visible=vid.visible=vi!==2}cabCarro(dt,vel);
+  const vi=T.vista||0,dist=[9,16][vi]||9,alt=[3.6,7.5][vi]||3.6;if(CI.visible!==(vi===2)){const den=vi===2;CI.visible=den;cIn.children.forEach(m=>{if(m===CI||!m.isMesh)return;if(den){m.userData.vv=m.visible;m.visible=false}else m.visible=m.userData.vv??true})}cabCarro(dt,vel);
   SOM.rpm=Math.min(1,(vel%12)/12*.7+(W?.3:0));somPasso(vel,W?1:0,S&&T.v>0||mao,slip>.08?slip:0);
   if(slip>.12&&T.pr.length){const ca=Math.cos(T.ang+T.drift),sa=Math.sin(T.ang+T.drift);[-.75,.75].forEach(l=>marca(T.x+ca*l-sa*1.3,T.z-sa*l-ca*1.3,carro.position.y,T.ang+T.drift))}
   if(vi===2){carro.updateMatrixWorld();vF.set(.36,1.14,-.36);carro.localToWorld(vF);T.cam.position.copy(vF);T.camP.copy(vF);vA.set(.36,.98,6);carro.localToWorld(vA);T.cam.lookAt(vA);T.cam.near=.05}
@@ -2125,7 +2240,7 @@ body.terra #tClima{display:flex}#tClima button{padding:8px 13px;border-radius:99
    if(k==='dia'){T.hora=.25;T.noite=Math.min(T.noite,.6)}else if(k==='noite'){T.hora=.75;T.noite=Math.max(T.noite,.4)}else{T.clima=k;T.climaT=0}setTimeout(marca,60);e.target.blur()});
  setInterval(()=>{if(T.on)marca()},700)}
 
-window._terra={T,monta,desce,sobe,SOM}
+window._terra={carro,T,monta,desce,sobe,SOM}
 }
 
 // ---------- laço
@@ -2163,4 +2278,4 @@ function quadro(){
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);comp.setSize(innerWidth,innerHeight)});
 window._dbg={cam,ctl,nos,abre};quadro();
 setTimeout(()=>{$('#carregando').style.opacity=0;setTimeout(()=>$('#carregando').remove(),1000)},300);
-</script><div style="position:fixed;right:8px;bottom:4px;z-index:60;font:400 10px Montserrat,system-ui;color:rgba(230,220,200,.45);pointer-events:none">versão 08/12 10:32</div><div style="position:fixed;left:8px;bottom:4px;z-index:60;font:400 10px Montserrat,system-ui;color:rgba(230,220,200,.45)">Texturas dos planetas: <a style="color:inherit" href="https://www.solarsystemscope.com/textures/" target="_blank">Solar System Scope</a> (CC BY 4.0)</div></body></html>
+</script><div style="position:fixed;right:8px;bottom:4px;z-index:60;font:400 10px Montserrat,system-ui;color:rgba(230,220,200,.45);pointer-events:none">versão 08/12 11:04</div><div style="position:fixed;left:8px;bottom:4px;z-index:60;font:400 10px Montserrat,system-ui;color:rgba(230,220,200,.45)">Texturas dos planetas: <a style="color:inherit" href="https://www.solarsystemscope.com/textures/" target="_blank">Solar System Scope</a> (CC BY 4.0)</div></body></html>
