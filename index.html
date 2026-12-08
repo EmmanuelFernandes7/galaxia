@@ -504,6 +504,25 @@ function uvPlano(g,k){g=g.index?g.toNonIndexed():g;g.computeVertexNormals();cons
   const tm=new THREE.CanvasTexture(cv);tm.colorSpace=THREE.SRGBColorSpace;naveIn.traverse(o=>{if(o.isMesh&&o.geometry.type==='CircleGeometry'&&o.material.color&&o.material.color.getHex()===0x8fdfff){o.material=new THREE.MeshBasicMaterial({map:tm})}})}
  const lf=new THREE.DirectionalLight(0xffffff,.9);lf.position.set(3,6,4);lf.name='luzNave';nave.add(lf);nave.add(lf.target)}
 
+// ---------- acabamento extra (08/12/2026): luzes de borda, plumas dos motores, faixa azul na trincheira, ponte iluminada, nervuras embaixo
+{const dot=new THREE.SphereGeometry(.006,6,4),pos=[],ped=[];
+ [[1,.1-.15+.1,0],[.975,-.015+.11,0],[.7,.095+.08,.22],[.5,.175+.07,.34],[.33,.245+.06,.43]].forEach(([e,y,z0],k)=>{
+   for(const l of [-1,1])for(let i=1;i<40;i++){const t=i/40,x=l*.9*e*t,z=z0-2*e+(2.6*e)*t;(i%4?ped:pos).push([x,y+.004,z])}});
+ const mk=(lista,cor)=>{const m=new THREE.InstancedMesh(dot,new THREE.MeshBasicMaterial({color:cor}),lista.length),ob=new THREE.Object3D();lista.forEach((q,i)=>{ob.position.set(...q);ob.updateMatrix();m.setMatrixAt(i,ob.matrix)});naveIn.add(m)};
+ mk(pos,0xffd9a0);mk(ped.filter((_,i)=>i%3===0),0x7fc8ff);
+ // faixa azul fina ao longo da trincheira
+ const larg=z=>.9*(z+1.94)/2.6;[-1,1].forEach(l=>{const pts=[];for(let i=0;i<=20;i++){const z=-1.9+i*.13;pts.push(new THREE.Vector3(l*(larg(z)*1.005+.006),-.032,z))}
+   const tb=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),40,.0035,5),new THREE.MeshBasicMaterial({color:0x58b8ff}));naveIn.add(tb)});
+ // plumas dos motores: cones aditivos que crescem com o acelerador
+ PIL.plumas=[];PIL.motores.forEach(m=>{const p=m.gl.position,r=m.r/.8;const g=new THREE.CylinderGeometry(r*.85,r*.2,r*6,24,8,true);g.translate(0,-r*3,0);const c=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,
+     uniforms:{opacity:{value:.3}},vertexShader:'varying vec2 vU;varying float vF;void main(){vU=uv;vec4 mv=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);vF=abs(dot(n,normalize(-mv.xyz)));gl_Position=projectionMatrix*mv;}',
+     fragmentShader:'uniform float opacity;varying vec2 vU;varying float vF;void main(){float a=pow(vU.y,2.2)*pow(vF,2.)*opacity;gl_FragColor=vec4(mix(vec3(.35,.75,1.),vec3(.9,.97,1.),vU.y)*a,a);}'}));
+   c.material.opacity=.3;c.rotation.x=-Math.PI/2;c.position.set(p.x,p.y,.74);naveIn.add(c);PIL.plumas.push(c)});
+ // ponte: janelas nas laterais e holofotes no topo
+ const mJ2=new THREE.MeshBasicMaterial({color:0xffe7b8});[-1,1].forEach(l=>{for(let i=0;i<7;i++){const j=new THREE.Mesh(new THREE.PlaneGeometry(.012,.02),mJ2);j.position.set(l*.3015,.59,.44+i*.017);j.rotation.y=l*Math.PI/2;naveIn.add(j)}
+   const h=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xfff2d0,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));h.scale.setScalar(.06);h.position.set(l*.12,.56,.4);naveIn.add(h)});
+ // nervuras sob o casco
+ const gR=new THREE.BoxGeometry(1,1,1),mR=new THREE.InstancedMesh(gR,mEscuro,30),ob=new THREE.Object3D();for(let i=0;i<30;i++){const z=-1.5+i*.07,w=larg(z)*.8;ob.position.set(0,-.158,z);ob.scale.set(w*2,.01,.02);ob.updateMatrix();mR.setMatrixAt(i,ob.matrix)}naveIn.add(mR)}
 const ESC_NAVE=.14;nave.scale.setScalar(ESC_NAVE); // ~1 unidade de comprimento: planetas têm 6 a 20 de diâmetro
 const BOCAS=[new THREE.Vector3(-.55,-.05,-.2),new THREE.Vector3(.55,-.05,-.2)];
 // rastro de íons
@@ -662,7 +681,7 @@ let RON=null;function ronco(f){const a=AC;if(!a)return;if(!RON){const n=a.create
   const fw=1600+rpm*3800;RON.w1.frequency.setTargetAtTime(fw,t,.3);RON.w2.frequency.setTargetAtTime(fw*1.003,t,.3);RON.wf.frequency.setTargetAtTime(fw,t,.3);RON.w3.frequency.setTargetAtTime(fw*2.01,t,.3);
   RON.gW.gain.setTargetAtTime(.02+.025*(1-k*.4),t,.3);const fh=42+rpm*38;RON.h1.frequency.setTargetAtTime(fh,t,.3);RON.h2.frequency.setTargetAtTime(fh*1.016,t,.3);RON.h3.frequency.setTargetAtTime(fh/2,t,.3);RON.hf.frequency.setTargetAtTime(240+rpm*900,t,.3);RON.gH.gain.setTargetAtTime(.32+k*.3,t,.25);RON.trem.frequency.setTargetAtTime(6+rpm*10,t,.3);RON.gW3.gain.setTargetAtTime(.015,t,.3);
   RON.g.gain.setTargetAtTime(mudo?0:(.12+k*.14)*lig,t,mudo?.1:.25)}
-function motor(f){if(RON)RON.lig+=1/90;ronco(f);if(PIL.pisca){PIL.pisca.visible=(performance.now()%1400)<120;PIL.pisca2.visible=((performance.now()+700)%1400)<120}PIL.motores.forEach(m=>{const fl=1+Math.sin(performance.now()*.06+m.r*50)*.1,s=(.25+f*1.1)*m.r*3.2*fl;m.gl.scale.set(s,s,1)})}
+function motor(f){if(RON)RON.lig+=1/90;ronco(f);if(PIL.pisca){PIL.pisca.visible=(performance.now()%1400)<120;PIL.pisca2.visible=((performance.now()+700)%1400)<120}PIL.motores.forEach(m=>{const fl=1+Math.sin(performance.now()*.06+m.r*50)*.1,s=(.25+f*1.1)*m.r*3.2*fl;m.gl.scale.set(s,s,1)});(PIL.plumas||[]).forEach((c,i)=>{const fl=1+Math.sin(performance.now()*.05+i)*.08;c.scale.set(1,(.2+f*1.3)*fl,1);c.material.uniforms.opacity.value=.12+f*.32})}
 function rastroPasso(dt,f){tmp.set(0,0,.85);naveIn.localToWorld(tmp);const n=Math.round(f*4);
   for(let q=0;q<n;q++){const r=rV[rI];r.vida=1;r.v.set((Math.random()-.5)*.6,(Math.random()-.5)*.6,(Math.random()-.5)*.6).addScaledVector(frente,-3).addScaledVector(PIL.vel,.7);
     rP.set([tmp.x+(Math.random()-.5)*.25,tmp.y,tmp.z],rI*3);rI=(rI+1)%NR}
@@ -673,7 +692,7 @@ let fov=50;function ajustaFov(dt,a){fov+=(a-fov)*Math.min(1,dt*3);cam.fov=fov;ca
 function camPerseguir(dt,suave=1){frente.set(0,0,-1).applyQuaternion(nave.quaternion);cima.set(0,1,0).applyQuaternion(nave.quaternion);const sp=PIL.vel.length();
   const des=tmp.set(0,.27,1.05).applyQuaternion(nave.quaternion).add(nave.position);
   if(suave<1)cam.position.lerp(des,1-Math.exp(-dt*14*suave));else cam.position.copy(des);{const k=Math.min(1,sp/TURBO);cam.position.x+=(Math.random()-.5)*k*k*.012;cam.position.y+=(Math.random()-.5)*k*k*.012;velLinhas(dt,sp)}cam.up.lerp(cima,1-Math.exp(-dt*3)).normalize();
-  cam.lookAt(tmp2.copy(nave.position).addScaledVector(frente,3));ajustaFov(dt,50+Math.min(1,sp/TURBO)*26)}
+  cam.lookAt(tmp2.copy(nave.position).addScaledVector(frente,3));ajustaFov(dt,50+Math.min(1,sp/TURBO)*26);if(window.NAVECAM){cam.position.copy(nave.localToWorld(tmp2.set(...NAVECAM)));cam.up.set(0,1,0).applyQuaternion(nave.quaternion);cam.lookAt(nave.position)}}
 // linhas de velocidade: riscos que passam rente à câmera, mais longos e mais claros quanto mais rápido
 const VL_N=260,VL_p=new Float32Array(VL_N*6),VL_g=new THREE.BufferGeometry();VL_g.setAttribute('position',new THREE.BufferAttribute(VL_p,3));
 const VL=new THREE.LineSegments(VL_g,new THREE.LineBasicMaterial({color:0xcfe6ff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));VL.frustumCulled=false;cena.add(VL);
@@ -838,7 +857,7 @@ const tPiso=tex((x,w,h)=>{x.fillStyle='#202327';x.fillRect(0,0,w,h);x.strokeStyl
 const PISCA=[];const TP=(()=>{const cv=document.createElement('canvas');cv.width=256;cv.height=144;return {cv,x:cv.getContext('2d')}})();const TPOSTO=new THREE.CanvasTexture(TP.cv);TPOSTO.colorSpace=THREE.SRGBColorSpace;
 const mParede=new THREE.MeshStandardMaterial({map:tChapa,color:0xb8c0c8,metalness:.55,roughness:.55,envMap:AMB,envMapIntensity:.35,emissive:0x141a22});
 const mEscuro=new THREE.MeshStandardMaterial({color:0x1b1e22,metalness:.6,roughness:.45,envMap:AMB,envMapIntensity:.3});
-const mClaro=new THREE.MeshStandardMaterial({color:0x8d949c,metalness:.7,roughness:.35,envMap:AMB,envMapIntensity:.5});
+const mClaro=new THREE.MeshStandardMaterial({color:0x3a4048,metalness:.8,roughness:.4,envMap:AMB,envMapIntensity:.35});
 const mPiso=new THREE.MeshStandardMaterial({map:tPiso,color:0x9aa0a8,metalness:.5,roughness:.6,emissive:0x0e1116});
 const mLuz=new THREE.MeshBasicMaterial({color:0x3f6c88}),mLuzA=new THREE.MeshBasicMaterial({color:0xb07020}),mLuzV=new THREE.MeshBasicMaterial({color:0xa02818});
 const cx=(w,h,d,m,x,y,z,rx=0,ry=0,rz=0,pai=CB)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);b.rotation.set(rx,ry,rz);pai.add(b);return b};
@@ -852,7 +871,7 @@ cx(.9,.08,FUN,mPiso,0,0,-FUN/2+.6);[-1,1].forEach(l=>{cx(.35,.08,FUN,mPiso,l*1.5
     cx(.36,.06,.36,mEscuro,x,-.72,z+.28);cx(.36,.45,.06,mEscuro,x,-.5,z+.46);cx(.02,.02,.4,mLuzA,x+.29*l,-.45,z-.08)}});
 // janelão: faixa inclinada com montantes; o espaço e o casco aparecem pelos vãos
 const jan=new THREE.Group();jan.position.set(0,.72,-FUN+.6);jan.rotation.x=-.32;CB.add(jan);
-cx(L,.14,.14,mClaro,0,.75,0,0,0,0,jan);cx(L,.18,.18,mClaro,0,-.75,0,0,0,0,jan);
+cx(L,.07,.1,mClaro,0,.75,0,0,0,0,jan);cx(L,.1,.12,mClaro,0,-.75,0,0,0,0,jan);cx(L+.1,1.2,.08,mParede,0,1.35,-.02,0,0,0,jan);cx(L,.03,.03,mLuz,0,.8,.04,0,0,0,jan);[-1,1].forEach(l=>cx(.08,1.62,.1,mClaro,l*(L/2+.01),0,0,0,0,0,jan));
 cx(L,.06,.4,mEscuro,0,-.9,.2,0,0,0,jan);
 // vidro do janelão e das laterais: reflexo leve e tom azulado, a ponte fica fechada
 const mVidN=new THREE.MeshPhysicalMaterial({color:0x06141f,transparent:true,opacity:.32,roughness:.02,metalness:.3,envMap:AMB,envMapIntensity:.5,side:THREE.DoubleSide,depthWrite:false});   // vidrão escuro, sem grade
@@ -887,11 +906,24 @@ function desenhaHud(){const {x,cv}=HUD,w=cv.width,h=cv.height,sp=PIL.vel.length(
 cx(L+.2,.1,FUN,mParede,0,ALT-.55,-FUN/2+.6);for(let i=0;i<4;i++){cx(L*.8,.04,.08,mLuz,0,ALT-.61,-2.4+i*.75)}
 cx(L+.2,ALT,.1,mParede,0,ALT/2-.6,.62);                                                  // parede de trás
 // console do comandante à frente da passarela, com as três telas
-const con=new THREE.Group();con.position.set(0,-.25,-1.15);con.scale.set(.8,.8,.8);CB.add(con);
+const con=new THREE.Group();con.position.set(0,-.1,-1.2);con.scale.set(.8,.8,.8);CB.add(con);
 cx(1.5,.9,.35,mEscuro,0,.45,0,0,0,0,con);cx(1.6,.08,.55,mClaro,0,.92,.05,-.25,0,0,con);cx(1.5,.03,.03,mLuzA,0,.96,-.18,0,0,0,con);
 const tela=(w,h,x,y,z,ry)=>{const cv=document.createElement('canvas');cv.width=512;cv.height=Math.round(512*h/w);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,toneMapped:false}));m.position.set(x,y,z);m.rotation.set(-.6,ry,0);con.add(m);
-  const aro=new THREE.Mesh(new THREE.BoxGeometry(w+.04,h+.04,.02),mEscuro);aro.position.set(x,y,z-.012);aro.rotation.copy(m.rotation);con.add(aro);return {cv,x:cv.getContext('2d'),t}};
+  const aro=new THREE.Mesh(new THREE.BoxGeometry(w+.04,h+.04,.02),mEscuro);aro.position.z=-.014;m.add(aro);return {cv,x:cv.getContext('2d'),t}};
+// comandos no tampo do console: teclas acesas, dois manches e alavanca de potência
+{const gk=new THREE.BoxGeometry(.035,.012,.03),cores=[0x58d4ff,0xffb347,0x6dff9b,0xff5a5a],mats=cores.map(c=>new THREE.MeshBasicMaterial({color:c,toneMapped:false}));
+ for(let i=0;i<14;i++)for(let j=0;j<2;j++){const k=new THREE.Mesh(gk,mats[(i*3+j)%4]);k.position.set(-.48+i*.074,.975-j*.012,.16+j*.05);k.rotation.x=-.25;con.add(k);if((i+j)%3===0){k.userData.pisca=Math.random()*6;PISCA.push(k)}}
+ [-1,1].forEach(l=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,.03,16),mEscuro);b.position.set(l*.62,.98,.22);con.add(b);
+   const cf=new THREE.Mesh(new THREE.CylinderGeometry(.022,.045,.05,16),new THREE.MeshStandardMaterial({color:0x101113,roughness:.95}));cf.position.set(l*.62,1.015,.22);con.add(cf);
+   const g=new THREE.Group();g.position.set(l*.62,1.04,.22);g.rotation.set(.25,0,-l*.08);con.add(g);
+   const h=new THREE.Mesh(new THREE.CylinderGeometry(.011,.013,.08,10),mClaro);h.position.y=.04;g.add(h);
+   const p=new THREE.Mesh(new THREE.CapsuleGeometry(.024,.075,6,12),mEscuro);p.position.set(0,.12,.008);p.rotation.x=-.12;g.add(p);
+   const tp=new THREE.Mesh(new THREE.CylinderGeometry(.026,.022,.018,14),mClaro);tp.position.set(0,.175,0);g.add(tp);
+   const bt=new THREE.Mesh(new THREE.CylinderGeometry(.008,.008,.008,10),mats[3]);bt.position.set(l*.008,.186,-.006);g.add(bt);
+   const ch=new THREE.Mesh(new THREE.BoxGeometry(.012,.01,.012),mats[1]);ch.position.set(-l*.012,.186,.008);g.add(ch);
+   const ga=new THREE.Mesh(new THREE.BoxGeometry(.014,.03,.012),mats[0]);ga.position.set(0,.125,-.03);ga.rotation.x=.3;g.add(ga)});
+ const al=new THREE.Mesh(new THREE.BoxGeometry(.03,.16,.03),mClaro);al.position.set(.78,1.05,.1);al.rotation.x=-.4;con.add(al);cx(.05,.04,.05,mLuzA,.78,1.13,.06,0,0,0,con)}
 const T1=tela(.4,.26,-.5,1.02,.08,.22),T2=tela(.46,.28,0,1.03,.06,0),T3=tela(.4,.26,.5,1.02,.08,-.22);
 // mesa holográfica atrás (vista de relance ao virar)
 const holo=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.02,32),new THREE.MeshBasicMaterial({color:0x58d4ff,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,toneMapped:false}));holo.position.set(0,.85,-.1);CB.add(holo);
@@ -917,7 +949,7 @@ function desenha(){const sp=PIL.vel.length(),d=DEST[PIL.alvo]||null,km=d?Math.ma
       x.fillStyle=v>.6?'#6dff9b':v>.3?'#ffc35a':'#ff5a5a';x.fillRect(150,y-17,(w-170)*v,20)});
     x.fillStyle='#e8f7ff';x.fillText('ÁREAS '+PIL.visitados.size+'/'+DEST.length+'  ·  ASTEROIDES '+PIL.abatidos,14,h-18);T3.t.needsUpdate=true}}
 // câmera do comandante: de pé atrás do console, olhando por cima do casco
-const olho=new THREE.Vector3(0,1.25,-.35),qBaixo=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-.2);
+const olho=new THREE.Vector3(0,1.25,-.35),qBaixo=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-.34);
 function camCabine(dt){nave.updateMatrixWorld();tmp.copy(olho);CB.localToWorld(tmp);cam.position.copy(tmp);cam.quaternion.copy(nave.quaternion).multiply(qBaixo);
   const t=performance.now()/1000,sp=PIL.vel.length();cam.position.addScaledVector(cam.up,Math.sin(t*9)*.00004*Math.min(1,sp/40));
   if(Math.abs(cam.fov-72)>.1){cam.fov+=(72-cam.fov)*Math.min(1,dt*4);cam.updateProjectionMatrix()}
@@ -2278,4 +2310,4 @@ function quadro(){
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);comp.setSize(innerWidth,innerHeight)});
 window._dbg={cam,ctl,nos,abre};quadro();
 setTimeout(()=>{$('#carregando').style.opacity=0;setTimeout(()=>$('#carregando').remove(),1000)},300);
-</script><div style="position:fixed;right:8px;bottom:4px;z-index:60;font:400 10px Montserrat,system-ui;color:rgba(230,220,200,.45);pointer-events:none">versão 08/12 11:04</div><div style="position:fixed;left:8px;bottom:4px;z-index:60;font:400 10px Montserrat,system-ui;color:rgba(230,220,200,.45)">Texturas dos planetas: <a style="color:inherit" href="https://www.solarsystemscope.com/textures/" target="_blank">Solar System Scope</a> (CC BY 4.0)</div></body></html>
+</script><div style="position:fixed;right:8px;bottom:4px;z-index:60;font:400 10px Montserrat,system-ui;color:rgba(230,220,200,.45);pointer-events:none">versão 08/12 11:18</div><div style="position:fixed;left:8px;bottom:4px;z-index:60;font:400 10px Montserrat,system-ui;color:rgba(230,220,200,.45)">Texturas dos planetas: <a style="color:inherit" href="https://www.solarsystemscope.com/textures/" target="_blank">Solar System Scope</a> (CC BY 4.0)</div></body></html>
