@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-UK9O+rbB3KhDsGQrE55qyNAJCpV7WHc47zV2U5f4bE4=' 'sha256-O7mihKs4tgMI+hLpgXO7SqwlC27x4b7BNK4Y92QOW94=' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-UK9O+rbB3KhDsGQrE55qyNAJCpV7WHc47zV2U5f4bE4=' 'sha256-4rpY8x3/D6DIFx4Jd1p7rVTwI1dVYTxF7M6jD8IehYc=' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cidade do Trem</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
@@ -2433,10 +2433,12 @@ const TR_NOMES=['Central','Mercado','Parque','Museu','Universidade','Porto Seco'
 // ---- traçado (v4): circuito pelas ruas da cidade, elevado; a leste sai da cidade, desce em rampa e corre no TÉRREO
 // em frente ao estádio (estação Estádio ao nível do chão), depois sobe de novo e volta à cidade.
 // Rampa de transição ≈8% (só visual; em linhas reais fica em torno de 3–6%), com aterro e muro de contenção na parte baixa.
-function trAltura(x){const L=T.grade.L,x0=L/2-80,x1=L/2+40;if(x<=x0)return TR_Y;if(x>=x1)return .5;const t=(x-x0)/(x1-x0),k=t*t*(3-2*t);return TR_Y+(.5-TR_Y)*k}
-function trTracado(g){const rua=k=>(k-g/2)*PASSO,a=2,b=g-2,c=Math.round(g/2),E=T.grade.L/2+53;
-  const P=[[rua(a),rua(a)],[E,rua(a)],[E,rua(b)],[rua(c),rua(b)],[rua(c),rua(c)],[rua(a),rua(c)]];
-  const R=26,pts=[];
+// perfil de altura em 3 níveis: viaduto alto no miolo da cidade (16 m), viaduto normal (10,5 m) e térreo fora da cidade (0,5 m);
+// a média móvel ao longo da via cria as rampas (~7%) entre eles, então o trem sobe e desce várias vezes na volta
+function trNivel(x,z){const h=T.grade.L/2;if(Math.abs(x)>h+20||Math.abs(z)>h+20)return .5;if(Math.abs(x)<h*.45&&Math.abs(z)<h*.45)return 16;return TR_Y}
+function trTracado(g){const rua=k=>(k-g/2)*PASSO,h=T.grade.L/2,E=h+53,W=-h-70;
+  const P=[[rua(2),rua(2)],[E,rua(2)],[E,rua(10)],[rua(9),rua(10)],[rua(9),rua(13)],[W,rua(13)],[W,rua(6)],[rua(2),rua(6)]];
+  const R=30,pts=[];
   for(let i=0;i<P.length;i++){const A=P[(i+P.length-1)%P.length],B=P[i],C=P[(i+1)%P.length];
     const d1=[B[0]-A[0],B[1]-A[1]],d2=[C[0]-B[0],C[1]-B[1]],l1=Math.hypot(...d1),l2=Math.hypot(...d2);
     const u1=[d1[0]/l1,d1[1]/l1],u2=[d2[0]/l2,d2[1]/l2];
@@ -2445,12 +2447,21 @@ function trTracado(g){const rua=k=>(k-g/2)*PASSO,a=2,b=g-2,c=Math.round(g/2),E=T
     const n=Math.max(1,Math.round(Math.hypot(p0[0]-S[0],p0[1]-S[1])/2));for(let k=1;k<=n;k++)pts.push([S[0]+(p0[0]-S[0])*k/n,S[1]+(p0[1]-S[1])*k/n]);
     for(let k=1;k<=24;k++){const t=k/24,q=1-t;pts.push([q*q*p0[0]+2*q*t*B[0]+t*t*p2[0],q*q*p0[1]+2*q*t*B[1]+t*t*p2[1]])}}
   const F=pts[0],Lp=pts[pts.length-1],n=Math.max(1,Math.round(Math.hypot(F[0]-Lp[0],F[1]-Lp[1])/2));for(let k=1;k<n;k++)pts.push([Lp[0]+(F[0]-Lp[0])*k/n,Lp[1]+(F[1]-Lp[1])*k/n]);
-  pts.forEach(p=>p[2]=trAltura(p[0]));
-  const S=[0];for(let i=1;i<=pts.length;i++){const p=pts[i%pts.length],q=pts[i-1];S.push(S[i-1]+Math.hypot(p[0]-q[0],p[1]-q[1]))}
-  return {pts,S,L:S[S.length-1],P}}
+  const S=[0];for(let i=1;i<=pts.length;i++){const p=pts[i%pts.length],q=pts[i-1];S.push(S[i-1]+Math.hypot(p[0]-q[0],p[1]-q[1]))}const Lt=S[S.length-1];
+  // alturas: nível da zona, suavizado numa janela de ±75 m ao longo da via
+  const nv=pts.map(p=>trNivel(p[0],p[1]));const N=pts.length,J=75;
+  for(let i=0;i<N;i++){let sm=0,w=0;for(let k=0;k<N;k++){let d=Math.abs(S[k]-S[i]);d=Math.min(d,Lt-d);if(d<J){const q=1-d/J;sm+=nv[k]*q;w+=q}}pts[i][2]=sm/w}
+  return {pts,S,L:Lt,P}}
 function trEm(TRc,s,o){s=((s%TRc.L)+TRc.L)%TRc.L;const S=TRc.S,pts=TRc.pts;let lo=0,hi=S.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(S[m]<=s)lo=m;else hi=m}
   const A=pts[lo%pts.length],B=pts[(lo+1)%pts.length],t=(s-S[lo])/((S[lo+1]-S[lo])||1);o.x=A[0]+(B[0]-A[0])*t;o.z=A[1]+(B[1]-A[1])*t;o.y=A[2]+(B[2]-A[2])*t;o.ang=Math.atan2(B[0]-A[0],B[1]-A[1]);return o}
 // ---- funde as peças fixas de um grupo num bloco por material (corta milhares de chamadas de desenho: o que travava)
+// funde toda a cidade parada (prédios, calçadas, postes, árvores) em poucos blocos; o que se mexe fica de fora
+function trFundeCidade(){const viv=new Set(),mark=o=>{if(o&&o.isObject3D){let p=o;while(p&&p!==RAIZ){viv.add(p);p=p.parent}}};
+  ['npcs','aneis','bandeiras','patos','sinais','marcos','letreiros','refletores','lamp'].forEach(k=>(T[k]||[]).forEach(x=>{mark(x);if(x&&!x.isObject3D)Object.values(x).forEach(v=>{mark(v);if(Array.isArray(v))v.forEach(mark)})}));mark(T.gira);
+  CT.carros.forEach(mark);CT.est.forEach(e=>mark(e.G));
+  const L=RAIZ.children.filter(c=>c.type==='Group'&&!viv.has(c));const n=4;   // 4 faixas da cidade, para o corte por câmera continuar valendo
+  const fx=[...Array(n*n)].map(()=>new THREE.Group());L.forEach(c=>{const b=T.grade.L/2+200,i=Math.max(0,Math.min(n-1,((c.position.x+b)/(2*b)*n)|0)),j=Math.max(0,Math.min(n-1,((c.position.z+b)/(2*b)*n)|0));fx[i*n+j].add(c)});
+  fx.forEach(g=>{RAIZ.add(g);trFunde(g)})}
 function trFunde(G){G.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(G.matrixWorld).invert(),M=new THREE.Matrix4(),grupos=new Map(),rem=[];
   G.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||Array.isArray(o.material))return;let p=o;while(p&&p!==G){if(p.userData.vivo)return;p=p.parent}
     const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(M.multiplyMatrices(inv,o.matrixWorld));
@@ -2578,12 +2589,13 @@ function tremMonta(){const g=T.grade.g,TRc=trTracado(g);CT.tr=TRc;
   {const gm=new THREE.BoxGeometry(.08,1.8,.08);gm.translate(0,.9,0);inst(gm,mMetal,cerca);const gt=new THREE.BoxGeometry(.02,1.6,2.0);gt.translate(0,.95,0);
    inst(gt,new THREE.MeshStandardMaterial({color:0x6f7a70,metalness:.5,roughness:.6,transparent:true,opacity:.45}),cerca,false)}
   // ---- estações: Estádio fixa em frente ao estádio; as outras espalhadas nas retas planas, longe das curvas e das rampas
+  CT.comp=TR_NC*TR_CL+(TR_NC-1)*TR_GAP;
   CT.est=[];const cand=[];const reto=s=>{const a=trEm(TRc,s-34,{}),b=trEm(TRc,s+34,{}),c=trEm(TRc,s,{});return Math.abs(a.y-b.y)<.05&&Math.abs(((a.ang-b.ang+Math.PI*3)%(Math.PI*2))-Math.PI)<.01?c:null};
   for(let s=0;s<TRc.L;s+=2){const c=reto(s);if(c)cand.push({s,...c})}
   const dC=(a,b)=>{const d=Math.abs(a-b)%TRc.L;return Math.min(d,TRc.L-d)};
-  const SX=T.grade.L/2+150,SZ=-30;let est=cand.reduce((m,c)=>{const d=Math.hypot(c.x-(T.grade.L/2+53),c.z-SZ);return d<m.d?{d,c}:m},{d:1e9}).c;
-  const esc=[{s:est.s,nome:'Estádio',terreo:true}];
-  while(esc.length<10){let mel=null,md=0;for(const c of cand){const d=Math.min(...esc.map(e=>dC(e.s,c.s)));if(d>md){md=d;mel=c}}if(!mel||md<74)break;esc.push({s:mel.s,nome:null,terreo:mel.y<1.5})}
+  const SZ=-30;let est=cand.reduce((m,c)=>{const d=Math.hypot(c.x-(T.grade.L/2+53),c.z-SZ);return d<m.d?{d,c}:m},{d:1e9}).c;
+  const esc=[{s:est.s,nome:'Estádio',terreo:est.y<1.5}];
+  while(esc.length<10){let mel=null,md=0;for(const c of cand){const d=Math.min(...esc.map(e=>dC(e.s,c.s)));if(d>md){md=d;mel=c}}if(!mel||md<260)break;esc.push({s:mel.s,nome:null,terreo:mel.y<1.5})}
   esc.sort((a,b)=>a.s-b.s);const nomes=TR_NOMES.filter(n=>n!=='Estádio');let ni=0;
   esc.forEach(e=>CT.est.push({s:e.s,nome:e.nome||nomes[ni++%nomes.length],terreo:e.terreo,fila:[],desce:[]}));
   CT.est.forEach((e,i)=>trEstacao(e,i));
@@ -2907,7 +2919,7 @@ function trHudPasso(){CT.hT=(CT.hT||0)+1;if(CT.hT%8)return;const aqui=CT.estAqui
 // 0 cidade (órbita livre) · 1 seguir: câmera presa ao trem, olhando um pouco à frente dele; arraste para girar, roda para aproximar
 // 2 maquinista: dentro da cabine, olhando pelo para-brisa; arraste para virar a cabeça · 3 estação (órbita livre)
 const OLHO={yaw:0,pitch:.17,dist:32,cy:0,cp:0,arr:null};
-function trCam(m){CT.modo=m;CT.ctl.enabled=m===0||m===3;T.cam.near=m===2?.05:.5;T.cam.fov=m===2?68:55;T.cam.updateProjectionMatrix();CT.trCP0=true;
+function trCam(m){CT.modo=m;T.cam.far=m===0?6000:1300;CT.ctl.enabled=m===0||m===3;T.cam.near=m===2?.05:.5;T.cam.fov=m===2?68:55;T.cam.updateProjectionMatrix();CT.trCP0=true;
   if(m===1){OLHO.yaw=0;OLHO.pitch=.17;OLHO.dist=32}if(m===2){OLHO.cy=0;OLHO.cp=0}
   CT.carros&&CT.carros.forEach((c,k)=>{if(k===0)c.children.forEach(o=>{})});
   if(m===0){const Lc=T.grade.L;CT.ctl.target.set(0,20,0);T.cam.position.set(Lc*.55,Lc*.42,Lc*.7);CT.ctl.minDistance=40;CT.ctl.maxDistance=Lc*1.6}
@@ -2944,11 +2956,11 @@ function trQualidade(n){QD.niv=n;const pr=[.75,1,Math.min(1.5,devicePixelRatio||
 function trDesempenho(dt){QD.t+=dt;QD.n++;if(QD.t<2.5)return;const fps=QD.n/QD.t;QD.t=QD.n=0;CT.fps=fps|0;
   if(fps<28&&QD.niv>0)trQualidade(QD.niv-1);else if(fps>55&&QD.niv<2)trQualidade(QD.niv+1)}
 // ---- entra direto na cidade (sem galáxia, sem nave); os carros continuam nas ruas
-function cidadeTremInicia(){monta({nome:'Cidade',cor:'#d4a83c',g:CT.G||9,semPorto:true,semCarros:false});T.on=true;T.modo='trem';document.body.classList.add('terra');
+function cidadeTremInicia(){monta({nome:'Cidade',cor:'#d4a83c',g:CT.G||15,semPorto:true,semCarros:false});T.on=true;T.modo='trem';document.body.classList.add('terra');
   ['tHud','tTopo','tTeclas','tInfo'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.setProperty('display','none','important')});
   sol.shadow.mapSize.set(2048,2048);sol.shadow.map?.dispose();sol.shadow.map=null;ren.shadowMap.autoUpdate=false;ren.shadowMap.type=THREE.PCFSoftShadowMap;
   CT.ctl=new OrbitControls(T.cam,ren.domElement);CT.ctl.enableDamping=true;CT.ctl.dampingFactor=.06;CT.ctl.maxPolarAngle=Math.PI*.48;
-  T.cam.aspect=innerWidth/innerHeight;T.cam.far=4000;T.cam.updateProjectionMatrix();tremMonta();trMouse();trQualidade(1);CT.on=true;CT.rel.getDelta()}
+  T.cam.aspect=innerWidth/innerHeight;T.cam.far=4000;T.cam.updateProjectionMatrix();tremMonta();trFundeCidade();trMouse();trQualidade(1);CT.on=true;CT.rel.getDelta()}
 window.cidadeTremInicia=cidadeTremInicia;window.cidadeTremPasso=cidadeTremPasso;
 addEventListener('resize',()=>{T.cam.aspect=innerWidth/innerHeight;T.cam.updateProjectionMatrix();T.comp.setSize(innerWidth,innerHeight)});
 
@@ -2990,4 +3002,4 @@ function quadro(){if(window.CT&&CT.on){cidadeTremPasso();requestAnimationFrame(q
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);comp.setSize(innerWidth,innerHeight)});
 window._dbg={cam,ctl,nos,abre};quadro();
 cidadeTremInicia();setTimeout(()=>{$('#carregando').style.opacity=0;setTimeout(()=>$('#carregando').remove(),1000)},300);
-</script><div style="position:fixed;right:8px;bottom:2px;z-index:60;font:400 10px Montserrat,system-ui;color:rgba(230,220,200,.45);pointer-events:none">versão 15/12 11:10</div><div style="position:fixed;left:8px;bottom:2px;z-index:60;font:400 10px Montserrat,system-ui;color:rgba(230,220,200,.45);pointer-events:none">Protegido pela IA de segurança Manuzin Security</div></body></html>
+</script><div style="position:fixed;right:8px;bottom:2px;z-index:60;font:400 10px Montserrat,system-ui;color:rgba(230,220,200,.45);pointer-events:none">versão 15/12 11:18</div><div style="position:fixed;left:8px;bottom:2px;z-index:60;font:400 10px Montserrat,system-ui;color:rgba(230,220,200,.45);pointer-events:none">Protegido pela IA de segurança Manuzin Security</div></body></html>
